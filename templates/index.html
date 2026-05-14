@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Financial Research Agent</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0f14;
+      --surface: #141720;
+      --surface2: #1c2030;
+      --border: #252a3a;
+      --accent: #4f8ef7;
+      --green: #22c55e;
+      --red: #ef4444;
+      --yellow: #f59e0b;
+      --text: #e2e8f0;
+      --muted: #64748b;
+      --mono: 'JetBrains Mono', 'Fira Code', monospace;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      min-height: 100vh;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 16px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.3px;
+    }
+
+    .logo-icon {
+      width: 32px;
+      height: 32px;
+      background: linear-gradient(135deg, #4f8ef7, #7c3aed);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+    }
+
+    .models-pill {
+      display: flex;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .pill {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 4px 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .pill.research { border-color: #7c3aed44; color: #a78bfa; }
+    .pill.trading  { border-color: #0891b244; color: #38bdf8; }
+
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 32px;
+      display: grid;
+      gap: 20px;
+    }
+
+    /* Top row */
+    .top-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr auto;
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 24px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .stat-value {
+      font-size: 26px;
+      font-weight: 700;
+      font-family: var(--mono);
+      letter-spacing: -0.5px;
+    }
+
+    .stat-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .pnl.positive { color: var(--green); }
+    .pnl.negative { color: var(--red); }
+
+    .run-btn {
+      background: linear-gradient(135deg, #4f8ef7, #7c3aed);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 0 32px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+      white-space: nowrap;
+    }
+
+    .run-btn:hover:not(:disabled) { opacity: 0.88; transform: translateY(-1px); }
+    .run-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Steps */
+    .steps-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .step {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transition: border-color 0.2s;
+    }
+
+    .step.active  { border-color: var(--accent); }
+    .step.done    { border-color: var(--green); }
+    .step.error   { border-color: var(--red); }
+
+    .step-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      flex-shrink: 0;
+      transition: background 0.2s, border-color 0.2s;
+    }
+
+    .step.active .step-num  { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .step.done .step-num    { background: var(--green);  border-color: var(--green);  color: #fff; }
+
+    .step-text {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .step.active .step-text { color: var(--text); }
+    .step.done .step-text   { color: var(--green); }
+
+    /* Content row */
+    .content-row {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-header .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .card-header .dot.green  { background: var(--green); }
+    .card-header .dot.blue   { background: var(--accent); }
+    .card-header .dot.yellow { background: var(--yellow); }
+
+    .card-body {
+      padding: 20px;
+    }
+
+    /* Analysis */
+    #analysis-text {
+      font-size: 13px;
+      line-height: 1.75;
+      color: #94a3b8;
+      max-height: 420px;
+      overflow-y: auto;
+    }
+
+    #analysis-text:empty::before {
+      content: "Market analysis will appear here after you run the agent.";
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    #analysis-text h1, #analysis-text h2, #analysis-text h3, #analysis-text h4 {
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      margin: 14px 0 4px;
+    }
+
+    #analysis-text h3 { font-size: 14px; margin-top: 18px; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+
+    #analysis-text p { margin-bottom: 8px; }
+
+    #analysis-text ul, #analysis-text ol {
+      padding-left: 18px;
+      margin-bottom: 8px;
+    }
+
+    #analysis-text li { margin-bottom: 3px; }
+
+    #analysis-text strong { color: var(--text); font-weight: 600; }
+
+    #analysis-text hr { border: none; border-top: 1px solid var(--border); margin: 12px 0; }
+
+    /* Decision card */
+    .decision-grid {
+      display: grid;
+      gap: 14px;
+    }
+
+    .decision-action {
+      text-align: center;
+      padding: 20px;
+      border-radius: 10px;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+    }
+
+    .decision-action.BUY  { background: #16311c; border-color: #22c55e44; color: var(--green); }
+    .decision-action.SELL { background: #2d1515; border-color: #ef444444; color: var(--red); }
+    .decision-action.HOLD { background: #1c1a0f; border-color: #f59e0b44; color: var(--yellow); }
+
+    .decision-action.empty {
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 400;
+      letter-spacing: 0;
+    }
+
+    .meta-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .meta-item {
+      background: var(--surface2);
+      border-radius: 8px;
+      padding: 12px;
+    }
+
+    .meta-item-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .meta-item-value {
+      font-size: 15px;
+      font-weight: 700;
+      font-family: var(--mono);
+    }
+
+    .risk-low    { color: var(--green); }
+    .risk-medium { color: var(--yellow); }
+    .risk-high   { color: var(--red); }
+
+    .reasoning-box {
+      background: var(--surface2);
+      border-radius: 8px;
+      padding: 14px;
+      font-size: 13px;
+      color: #94a3b8;
+      line-height: 1.6;
+      min-height: 60px;
+    }
+
+    .reasoning-box.empty { color: var(--muted); font-style: italic; }
+
+    /* Trade result */
+    .trade-result {
+      background: var(--surface2);
+      border-radius: 8px;
+      padding: 14px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #94a3b8;
+      line-height: 1.8;
+    }
+
+    .trade-result.empty { color: var(--muted); font-style: italic; font-family: inherit; }
+
+    .trade-field { display: flex; justify-content: space-between; }
+    .trade-field .key { color: var(--muted); }
+    .trade-field .val { color: var(--text); }
+    .trade-field .val.green { color: var(--green); }
+
+    /* Spinner */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">⚡</div>
+    Financial Research Agent
+  </div>
+  <div class="models-pill">
+    <span class="pill research">Research: Qwen2.5-72B</span>
+    <span class="pill trading">Trading: DeepSeek-V3.2</span>
+  </div>
+</header>
+
+<main>
+
+  <!-- Top row: stats + run button -->
+  <div class="top-row">
+    <div class="stat-card">
+      <div class="stat-label">{{ pair }} Last Price</div>
+      <div class="stat-value" id="price">—</div>
+      <div class="stat-sub" id="spread">Fetching...</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Paper Balance</div>
+      <div class="stat-value" id="balance">—</div>
+      <div class="stat-sub" id="trades">— trades</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Unrealized P&amp;L</div>
+      <div class="stat-value pnl" id="pnl">—</div>
+      <div class="stat-sub" id="pnl-pct">—</div>
+    </div>
+    <button class="run-btn" id="run-btn" onclick="runAgent()">Run Agent</button>
+  </div>
+
+  <!-- Step progress -->
+  <div class="steps-row">
+    <div class="step" id="step-1">
+      <div class="step-num">1</div>
+      <div class="step-text">Fetch market data</div>
+    </div>
+    <div class="step" id="step-2">
+      <div class="step-num">2</div>
+      <div class="step-text">Analyze with Qwen2.5</div>
+    </div>
+    <div class="step" id="step-3">
+      <div class="step-num">3</div>
+      <div class="step-text">Decide with DeepSeek</div>
+    </div>
+    <div class="step" id="step-4">
+      <div class="step-num">4</div>
+      <div class="step-text">Execute paper trade</div>
+    </div>
+  </div>
+
+  <!-- Main content -->
+  <div class="content-row">
+
+    <!-- Analysis -->
+    <div class="card">
+      <div class="card-header">
+        <div class="dot blue"></div>
+        Market Analysis — Qwen2.5-72B
+      </div>
+      <div class="card-body">
+        <div id="analysis-text"></div>
+      </div>
+    </div>
+
+    <!-- Decision + trade -->
+    <div style="display:grid; gap:16px;">
+
+      <div class="card">
+        <div class="card-header">
+          <div class="dot yellow"></div>
+          Trade Decision — DeepSeek-V3.2
+        </div>
+        <div class="card-body">
+          <div class="decision-grid">
+            <div class="decision-action empty" id="action-badge">Awaiting run...</div>
+            <div class="meta-row">
+              <div class="meta-item">
+                <div class="meta-item-label">Confidence</div>
+                <div class="meta-item-value" id="confidence">—</div>
+              </div>
+              <div class="meta-item">
+                <div class="meta-item-label">Risk Level</div>
+                <div class="meta-item-value" id="risk">—</div>
+              </div>
+            </div>
+            <div class="reasoning-box empty" id="reasoning">Reasoning will appear here.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="dot green"></div>
+          Paper Trade Result
+        </div>
+        <div class="card-body">
+          <div class="trade-result empty" id="trade-result">No trade executed yet.</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</main>
+
+<script>
+  const fmt = (n, dec=2) => Number(n).toLocaleString('en-US', {minimumFractionDigits: dec, maximumFractionDigits: dec});
+  const $ = id => document.getElementById(id);
+
+  async function fetchSnapshot() {
+    try {
+      const r = await fetch('/api/snapshot');
+      const d = await r.json();
+      if (d.error) return;
+
+      const t = d.ticker;
+      const p = d.paper;
+
+      $('price').textContent = `$${fmt(t.last)}`;
+      $('spread').textContent = `Bid ${fmt(t.bid)} · Ask ${fmt(t.ask)}`;
+
+      $('balance').textContent = `$${fmt(p.current_value)}`;
+      $('trades').textContent = `${p.total_trades} trade${p.total_trades !== 1 ? 's' : ''}`;
+
+      const pnl = p.unrealized_pnl;
+      $('pnl').textContent = `${pnl >= 0 ? '+' : ''}$${fmt(Math.abs(pnl))}`;
+      $('pnl').className = `stat-value pnl ${pnl >= 0 ? 'positive' : 'negative'}`;
+      $('pnl-pct').textContent = `${(p.unrealized_pnl_pct >= 0 ? '+' : '')}${fmt(p.unrealized_pnl_pct, 4)}%`;
+    } catch(e) {}
+  }
+
+  function resetSteps() {
+    [1,2,3,4].forEach(i => {
+      const el = $(`step-${i}`);
+      el.className = 'step';
+    });
+  }
+
+  function setStep(index) {
+    // mark previous steps done
+    for (let i = 1; i < index; i++) $(`step-${i}`).className = 'step done';
+    $(`step-${index}`).className = 'step active';
+  }
+
+  function doneAllSteps() {
+    [1,2,3,4].forEach(i => $(`step-${i}`).className = 'step done');
+  }
+
+  function runAgent() {
+    const btn = $('run-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Running...';
+
+    // Reset UI
+    resetSteps();
+    $('analysis-text').textContent = '';
+    $('action-badge').textContent = 'Running...';
+    $('action-badge').className = 'decision-action empty';
+    $('confidence').textContent = '—';
+    $('risk').textContent = '—';
+    $('reasoning').textContent = 'Waiting for decision...';
+    $('reasoning').className = 'reasoning-box empty';
+    $('trade-result').textContent = 'Waiting...';
+    $('trade-result').className = 'trade-result empty';
+
+    const es = new EventSource('/api/run');
+
+    es.onmessage = (e) => {
+      const msg = JSON.parse(e.data);
+
+      if (msg.type === 'step') {
+        setStep(msg.index);
+      }
+
+      if (msg.type === 'market') {
+        const t = msg.ticker;
+        $('price').textContent = `$${fmt(t.last)}`;
+        $('spread').textContent = `Bid ${fmt(t.bid)} · Ask ${fmt(t.ask)}`;
+        const p = msg.paper;
+        $('balance').textContent = `$${fmt(p.current_value)}`;
+        $('trades').textContent = `${p.total_trades} trade${p.total_trades !== 1 ? 's' : ''}`;
+      }
+
+      if (msg.type === 'analysis') {
+        $('analysis-text').innerHTML = marked.parse(msg.text);
+      }
+
+      if (msg.type === 'decision') {
+        const action = msg.action;
+        const badge = $('action-badge');
+        badge.textContent = action;
+        badge.className = `decision-action ${action}`;
+
+        $('confidence').textContent = `${Math.round(msg.confidence * 100)}%`;
+
+        const riskEl = $('risk');
+        riskEl.textContent = msg.risk_level.charAt(0).toUpperCase() + msg.risk_level.slice(1);
+        riskEl.className = `meta-item-value risk-${msg.risk_level}`;
+
+        const reas = $('reasoning');
+        reas.textContent = msg.reasoning;
+        reas.className = 'reasoning-box';
+      }
+
+      if (msg.type === 'trade') {
+        const el = $('trade-result');
+        if (msg.result) {
+          const r = msg.result;
+          el.className = 'trade-result';
+          el.innerHTML = `
+            <div class="trade-field"><span class="key">Order ID</span><span class="val">${r.order_id}</span></div>
+            <div class="trade-field"><span class="key">Side</span><span class="val green">${r.side?.toUpperCase()}</span></div>
+            <div class="trade-field"><span class="key">Price</span><span class="val">$${fmt(r.price)}</span></div>
+            <div class="trade-field"><span class="key">Volume</span><span class="val">${r.volume} BTC</span></div>
+            <div class="trade-field"><span class="key">Cost</span><span class="val">$${fmt(r.cost)}</span></div>
+            <div class="trade-field"><span class="key">Fee</span><span class="val">$${fmt(r.fee)}</span></div>
+          `;
+        } else {
+          el.textContent = `No trade executed (${msg.action})`;
+          el.className = 'trade-result empty';
+        }
+      }
+
+      if (msg.type === 'complete') {
+        doneAllSteps();
+        const p = msg.paper;
+        $('balance').textContent = `$${fmt(p.current_value)}`;
+        $('trades').textContent = `${p.total_trades} trade${p.total_trades !== 1 ? 's' : ''}`;
+        const pnl = p.unrealized_pnl;
+        $('pnl').textContent = `${pnl >= 0 ? '+' : ''}$${fmt(Math.abs(pnl))}`;
+        $('pnl').className = `stat-value pnl ${pnl >= 0 ? 'positive' : 'negative'}`;
+        $('pnl-pct').textContent = `${(pnl >= 0 ? '+' : '')}${fmt(p.unrealized_pnl_pct, 4)}%`;
+
+        btn.disabled = false;
+        btn.textContent = 'Run Agent';
+        es.close();
+      }
+
+      if (msg.type === 'error') {
+        $('reasoning').textContent = `Error: ${msg.message}`;
+        $('reasoning').className = 'reasoning-box';
+        btn.disabled = false;
+        btn.textContent = 'Run Agent';
+        es.close();
+      }
+    };
+
+    es.onerror = () => {
+      btn.disabled = false;
+      btn.textContent = 'Run Agent';
+      es.close();
+    };
+  }
+
+  // Initial snapshot
+  fetchSnapshot();
+  // Refresh price every 15s when idle
+  setInterval(fetchSnapshot, 15000);
+</script>
+
+</body>
+</html>
